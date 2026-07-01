@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Distribuição de Lotes — Pesagem de Leite</title>
+  <title>Distribuição de Lotes — Controle Leiteiro</title>
 
   <style>
     :root{
@@ -20,6 +20,8 @@
       --warn-bd:#5a4a2a;
       --warn-tx:#e8d9a8;
       --danger:#c0392b;
+      --tab:#112033;
+      --tab-active:#1a3350;
       --shadow:0 10px 30px rgba(0,0,0,.20);
       --radius:14px;
     }
@@ -39,10 +41,36 @@
     header p{margin:6px 0 0;color:#c4d5e6;font-size:13px}
 
     .wrap{
-      max-width:1180px;
+      max-width:1320px;
       margin:0 auto;
       padding:22px;
     }
+
+    .tabs{
+      display:flex;
+      gap:8px;
+      margin-bottom:16px;
+      flex-wrap:wrap;
+    }
+
+    .tab-btn{
+      background:var(--tab);
+      color:#cdddee;
+      border:1px solid var(--line);
+      border-radius:10px;
+      padding:10px 16px;
+      cursor:pointer;
+      font-size:14px;
+    }
+
+    .tab-btn.active{
+      background:var(--tab-active);
+      color:#fff;
+      border-color:#45688e;
+    }
+
+    .tab-panel{display:none}
+    .tab-panel.active{display:block}
 
     .card{
       background:var(--panel);
@@ -94,7 +122,7 @@
     .drop{
       border:2px dashed #3a5877;
       border-radius:14px;
-      padding:34px 20px;
+      padding:28px 18px;
       text-align:center;
       transition:.2s;
       background:var(--panel-2);
@@ -126,17 +154,47 @@
       transition:.2s;
       margin-top:6px;
       margin-right:8px;
+      display:inline-block;
+      text-decoration:none;
     }
 
     .btn:hover{background:var(--primary-2)}
     .btn.success{background:var(--ok)}
     .btn.danger{background:var(--danger)}
 
+    .file-input-visible{
+      display:block;
+      margin:12px auto 0;
+      max-width:460px;
+      width:100%;
+      padding:10px;
+      border:1px solid var(--line);
+      border-radius:10px;
+      background:#0e1c2c;
+      color:#fff;
+      cursor:pointer;
+    }
+
+    .file-input-visible::file-selector-button{
+      background:#2f6fb0;
+      color:#fff;
+      border:0;
+      padding:10px 14px;
+      border-radius:8px;
+      cursor:pointer;
+      margin-right:12px;
+    }
+
+    .file-input-visible::file-selector-button:hover{
+      background:#3a82cf;
+    }
+
     .status{
       margin-top:12px;
       min-height:20px;
       font-size:13px;
       color:#d8e4f0;
+      line-height:1.4;
     }
 
     .note{
@@ -147,6 +205,7 @@
       border-radius:10px;
       font-size:13px;
       margin-top:10px;
+      line-height:1.45;
     }
 
     .cards{
@@ -175,7 +234,7 @@
     .kpi .kg{
       font-size:12px;
       margin-top:2px;
-      opacity:.85;
+      opacity:.9;
     }
 
     .bar-row{
@@ -186,7 +245,7 @@
     }
 
     .bar-row .name{
-      width:160px;
+      width:180px;
       font-size:13px;
       color:#cdddee;
       flex-shrink:0;
@@ -213,7 +272,7 @@
     }
 
     .tablewrap{
-      max-height:520px;
+      max-height:560px;
       overflow:auto;
       border:1px solid var(--line);
       border-radius:10px;
@@ -231,6 +290,7 @@
       padding:8px 10px;
       border-bottom:1px solid var(--line);
       text-align:left;
+      vertical-align:middle;
     }
 
     th{
@@ -264,8 +324,41 @@
       flex-wrap:wrap;
     }
 
-    @media (max-width: 980px){
+    .mini-grid{
+      display:grid;
+      grid-template-columns:repeat(2,1fr);
+      gap:14px;
+    }
+
+    .info-box{
+      background:#102030;
+      border:1px solid var(--line);
+      border-radius:12px;
+      padding:12px 14px;
+      font-size:13px;
+      line-height:1.45;
+    }
+
+    .info-box b{color:#fff}
+    .mono{font-family:Consolas,Menlo,monospace}
+
+    .upload-grid{
+      display:grid;
+      grid-template-columns:repeat(2,1fr);
+      gap:18px;
+    }
+
+    .cmp-ok{color:#95f0a0;font-weight:700}
+    .cmp-diff{color:#ffd166;font-weight:700}
+    .cmp-miss{color:#ff8a8a;font-weight:700}
+
+    @media (max-width: 1080px){
       .rules{grid-template-columns:repeat(2,1fr)}
+      .cards{grid-template-columns:repeat(3,1fr)}
+      .mini-grid,.upload-grid{grid-template-columns:1fr}
+    }
+
+    @media (max-width: 700px){
       .cards{grid-template-columns:repeat(2,1fr)}
       .bar-row{flex-direction:column;align-items:stretch}
       .bar-row .name{width:auto}
@@ -277,99 +370,202 @@
     }
   </style>
 
+  <!-- Excel / CSV -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- PDF textual -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body>
   <header>
     <h1>🐄 Distribuição Automática de Lotes — Controle Leiteiro</h1>
-    <p>Envie a pesagem em Excel, CSV ou PDF textual para organizar automaticamente as vacas nos lotes.</p>
+    <p>
+      Classificação automática de vacas leiteiras por raça, produção e DEL, com suporte a Excel, CSV, PDF textual e PDF escaneado com OCR.
+    </p>
   </header>
 
   <div class="wrap">
-    <div class="card">
-      <h2>1 · Regras de lote</h2>
-      <div class="rules">
-        <div>
-          <label>Extra Gir — leite acima de (kg)</label>
-          <input id="extraGir" type="number" step="0.1" value="14">
-        </div>
-        <div>
-          <label>Extra Girolando — acima de (kg)</label>
-          <input id="extraGiro" type="number" step="0.1" value="17">
-        </div>
-        <div>
-          <label>Secar Gir — ≤ (kg)</label>
-          <input id="secarGir" type="number" step="0.1" value="6">
-        </div>
-        <div>
-          <label>Secar Girolando — ≤ (kg)</label>
-          <input id="secarGiro" type="number" step="0.1" value="8">
-        </div>
-        <div>
-          <label>Recém-paridas — DEL ≤ (dias)</label>
-          <input id="recemDEL" type="number" value="60">
-        </div>
-      </div>
-      <p class="muted" style="margin-top:12px">
-        Prioridade: 1º Recém-paridas (DEL) → 2º Secar → 3º Extra / Lote 1 por produção. Raça: contém "HO" = Girolando; senão Gir.
-      </p>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tabClassificacao">Classificação</button>
+      <button class="tab-btn" data-tab="tabComparacao">Comparação automática</button>
     </div>
 
-    <div class="card">
-      <h2>2 · Enviar arquivo da pesagem</h2>
-      <div class="drop" id="drop">
-        <p class="drop-title"><b>Arraste o arquivo aqui</b></p>
-        <button type="button" class="btn" id="browseBtn">📁 Procurar arquivo no computador</button>
-        <p class="muted" style="margin:12px 0 0">
-          Formatos aceitos: .csv · .xls · .xlsx · .pdf
-        </p>
-      </div>
-
-      <input
-        id="file"
-        type="file"
-        class="hidden"
-        accept=".csv,.xls,.xlsx,.pdf,text/csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-      >
-
-      <div id="status" class="status"></div>
-      <div id="pdfnote" class="note hidden"></div>
-    </div>
-
-    <div id="dashboard" class="hidden">
+    <section id="tabClassificacao" class="tab-panel active">
       <div class="card">
-        <h2>Distribuição geral</h2>
-        <div class="cards" id="kpis"></div>
-      </div>
+        <h2>1 · Regras de classificação</h2>
 
-      <div class="card">
-        <h2>Vacas por lote</h2>
-        <div id="bars"></div>
-      </div>
-
-      <div class="card">
-        <h2>Lista organizada por lote</h2>
-        <div class="toolbar">
-          <button class="btn" onclick="exportCSV()">⬇ CSV</button>
-          <button class="btn success" onclick="exportXLSX()">⬇ Excel</button>
-          <button class="btn danger" onclick="exportPDF()">⬇ PDF</button>
+        <div class="rules">
+          <div>
+            <label>Extra Gir — leite acima de (kg)</label>
+            <input id="extraGir" type="number" step="0.1" value="14">
+          </div>
+          <div>
+            <label>Extra Girolando — leite acima de (kg)</label>
+            <input id="extraGiro" type="number" step="0.1" value="17">
+          </div>
+          <div>
+            <label>Secar Gir — ≤ (kg)</label>
+            <input id="secarGir" type="number" step="0.1" value="6">
+          </div>
+          <div>
+            <label>Secar Girolando — ≤ (kg)</label>
+            <input id="secarGiro" type="number" step="0.1" value="8">
+          </div>
+          <div>
+            <label>Recém-paridas — DEL ≤ (dias)</label>
+            <input id="recemDEL" type="number" value="60">
+          </div>
         </div>
-        <div class="tablewrap">
-          <table id="tbl"></table>
+
+        <div class="mini-grid" style="margin-top:14px">
+          <div class="info-box">
+            <b>Prioridade de decisão</b><br>
+            1. DEL ≤ 60 → <b>Recém-Paridas</b><br>
+            2. Se não for recém-parida, aplicar regra de <b>Secagem</b><br>
+            3. Se não secar, aplicar regra de <b>Extra</b><br>
+            4. Caso contrário, fica em <b>Lote 1</b>
+          </div>
+
+          <div class="info-box">
+            <b>Reconhecimento de raça</b><br>
+            O sistema tenta reconhecer automaticamente <b>Gir</b> e <b>Girolando</b> por textos como:
+            <span class="mono">GIROLANDO</span>,
+            <span class="mono">HOL</span>,
+            <span class="mono">HOLANDÊS</span>,
+            <span class="mono">1/2</span>,
+            <span class="mono">3/4</span>,
+            <span class="mono">5/8</span>,
+            <span class="mono">7/8</span>,
+            <span class="mono">HO</span>.
+          </div>
         </div>
       </div>
-    </div>
+
+      <div class="upload-grid">
+        <div class="card">
+          <h2>2 · Arquivo principal</h2>
+
+          <div class="drop" id="dropMain">
+            <p class="drop-title"><b>Arraste o arquivo principal aqui</b></p>
+
+            <label for="fileMain" class="btn">
+              📁 Procurar arquivo principal
+            </label>
+
+            <p class="muted" style="margin:12px 0 10px">
+              ou selecione manualmente abaixo
+            </p>
+
+            <input
+              id="fileMain"
+              type="file"
+              class="file-input-visible"
+              accept=".csv,.xls,.xlsx,.pdf,text/csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            >
+
+            <p class="muted" style="margin:12px 0 0">
+              Formatos aceitos: .csv · .xls · .xlsx · .pdf
+            </p>
+          </div>
+
+          <div id="statusMain" class="status"></div>
+          <div id="noteMain" class="note hidden"></div>
+        </div>
+
+        <div class="card">
+          <h2>3 · Arquivo de comparação (opcional)</h2>
+
+          <div class="drop" id="dropCompare">
+            <p class="drop-title"><b>Arraste o arquivo manual/de conferência aqui</b></p>
+
+            <label for="fileCompare" class="btn">
+              📁 Procurar arquivo de comparação
+            </label>
+
+            <p class="muted" style="margin:12px 0 10px">
+              ou selecione manualmente abaixo
+            </p>
+
+            <input
+              id="fileCompare"
+              type="file"
+              class="file-input-visible"
+              accept=".csv,.xls,.xlsx,.pdf,text/csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            >
+
+            <p class="muted" style="margin:12px 0 0">
+              Use este segundo arquivo para validar o resultado automaticamente.
+            </p>
+          </div>
+
+          <div id="statusCompare" class="status"></div>
+          <div id="noteCompare" class="note hidden"></div>
+        </div>
+      </div>
+
+      <div id="dashboard" class="hidden">
+        <div class="card">
+          <h2>Distribuição geral</h2>
+          <div class="cards" id="kpis"></div>
+        </div>
+
+        <div class="card">
+          <h2>Vacas por lote</h2>
+          <div id="bars"></div>
+        </div>
+
+        <div class="card">
+          <h2>Lista organizada por lote</h2>
+          <div class="toolbar">
+            <button class="btn" onclick="exportCSV()">⬇ CSV</button>
+            <button class="btn success" onclick="exportXLSX()">⬇ Excel</button>
+            <button class="btn danger" onclick="exportPDF()">⬇ PDF</button>
+          </div>
+
+          <div class="tablewrap">
+            <table id="tbl"></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tabComparacao" class="tab-panel">
+      <div class="card">
+        <h2>Comparação automática entre dois arquivos</h2>
+        <div class="info-box">
+          Suba um <b>arquivo principal</b> e um <b>arquivo de comparação</b>. O sistema compara automaticamente por
+          <b>Nº Animal</b> (quando existir) ou, na falta dele, por <b>Nome</b>.
+        </div>
+      </div>
+
+      <div id="compareSummaryWrap" class="hidden">
+        <div class="card">
+          <h2>Resumo da comparação</h2>
+          <div class="cards" id="compareKpis"></div>
+        </div>
+
+        <div class="card">
+          <h2>Diferenças encontradas</h2>
+          <div class="toolbar">
+            <button class="btn" onclick="exportComparisonCSV()">⬇ CSV da comparação</button>
+          </div>
+          <div class="tablewrap">
+            <table id="compareTbl"></table>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 
   <script>
     const LOT_COLORS = {
-      "Extra Gir":"#2f6fb0",
-      "Lote 1 Gir":"#c9a227",
-      "Extra Girolando":"#3a82cf",
-      "Lote 1 Girolando":"#e0b83a",
-      "Recém-Paridas":"#2e7d32",
-      "Secar":"#d2691e"
+      "Extra Gir": "#2f6fb0",
+      "Lote 1 Gir": "#c9a227",
+      "Extra Girolando": "#3a82cf",
+      "Lote 1 Girolando": "#e0b83a",
+      "Recém-Paridas": "#2e7d32",
+      "Secar": "#d2691e"
     };
 
     const LOT_ORDER = [
@@ -381,7 +577,14 @@
       "Secar"
     ];
 
-    let DATA = [];
+    const OCR_LANGUAGE = "por";
+
+    let DATA_MAIN = [];
+    let DATA_COMPARE = [];
+    let FILE_MAIN_NAME = "";
+    let FILE_COMPARE_NAME = "";
+    let COMPARE_ROWS = [];
+
     const $ = (id) => document.getElementById(id);
 
     if (window.pdfjsLib) {
@@ -389,18 +592,28 @@
         "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
 
-    function setStatus(html) {
-      $("status").innerHTML = html;
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        $(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    function setStatus(id, html) {
+      $(id).innerHTML = html;
     }
 
-    function showPdfNote(msg) {
-      $("pdfnote").textContent = msg;
-      $("pdfnote").classList.remove("hidden");
+    function showNote(id, msg) {
+      $(id).textContent = msg;
+      $(id).classList.remove("hidden");
     }
 
-    function hidePdfNote() {
-      $("pdfnote").classList.add("hidden");
-      $("pdfnote").textContent = "";
+    function hideNote(id) {
+      $(id).classList.add("hidden");
+      $(id).textContent = "";
     }
 
     function rules() {
@@ -417,6 +630,7 @@
       return String(v ?? "")
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, " ")
         .toUpperCase()
         .trim();
     }
@@ -436,12 +650,25 @@
       return Number.isFinite(n) ? n : NaN;
     }
 
-    function detectBreed(r) {
-      return String(r || "").toUpperCase().includes("HO") ? "Girolando" : "Gir";
+    function detectBreed(raw) {
+      const s = normalizeText(raw);
+
+      if (/\bGIROLANDO\b/.test(s)) return "Girolando";
+      if (/\bHOL\b/.test(s)) return "Girolando";
+      if (/\bHOLANDES\b/.test(s)) return "Girolando";
+      if (/\bHO\b/.test(s)) return "Girolando";
+      if (/\b[1357]\/[248]\b/.test(s)) return "Girolando";
+      if (/\bH\/G\b/.test(s)) return "Girolando";
+      if (/\bG\/H\b/.test(s)) return "Girolando";
+      if (/\bGIR\b/.test(s)) return "Gir";
+
+      return "Gir";
     }
 
     function classify(breed, del, milk, r) {
-      if (del <= r.recemDEL) return "Recém-Paridas";
+      if (del <= r.recemDEL) {
+        return "Recém-Paridas";
+      }
 
       if (breed === "Gir") {
         if (milk <= r.secarGir) return "Secar";
@@ -454,88 +681,40 @@
       return "Lote 1 Girolando";
     }
 
-    const drop = $("drop");
-    const fileInput = $("file");
-
-    $("browseBtn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      fileInput.click();
-    });
-
-    drop.addEventListener("click", () => fileInput.click());
-
-    ["dragover","dragenter"].forEach((ev) => {
-      drop.addEventListener(ev, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        drop.classList.add("hl");
-      });
-    });
-
-    ["dragleave","dragend"].forEach((ev) => {
-      drop.addEventListener(ev, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        drop.classList.remove("hl");
-      });
-    });
-
-    drop.addEventListener("drop", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      drop.classList.remove("hl");
-      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
-    });
-
-    fileInput.addEventListener("change", (e) => {
-      if (e.target.files.length) handleFile(e.target.files[0]);
-      e.target.value = "";
-    });
-
-    async function handleFile(file) {
-      hidePdfNote();
-      setStatus(`Lendo <b>${escapeHtml(file.name)}</b>...`);
-
-      try {
-        const ext = getExtension(file.name);
-        let aoa = [];
-
-        if (ext === "csv") {
-          aoa = parseCSV(await file.text());
-        } else if (ext === "xls" || ext === "xlsx") {
-          aoa = readExcel(await file.arrayBuffer());
-        } else if (ext === "pdf") {
-          aoa = await readPdf(await file.arrayBuffer());
-        } else {
-          throw new Error("Formato não suportado.");
-        }
-
-        DATA = parseRows(aoa);
-
-        if (!DATA.length) {
-          $("dashboard").classList.add("hidden");
-
-          if (ext === "pdf") {
-            setStatus('<span style="color:#ffa0a0">PDF carregado, mas a tabela não pôde ser identificada automaticamente.</span>');
-            showPdfNote("Se o PDF for escaneado como imagem, será necessário OCR. Para máxima velocidade e precisão, prefira CSV ou Excel.");
-          } else {
-            setStatus('<span style="color:#ffa0a0">Não encontrei colunas compatíveis de Raça / DEL / Leite no arquivo.</span>');
-          }
-          return;
-        }
-
-        setStatus(`✅ <b>${DATA.length}</b> vacas lidas de <b>${escapeHtml(file.name)}</b>.`);
-
-        if (ext === "pdf") {
-          showPdfNote("PDF textual importado com sucesso. Se houver quebra de colunas, prefira CSV/XLSX.");
-        }
-
-        render();
-      } catch (err) {
-        $("dashboard").classList.add("hidden");
-        setStatus(`<span style="color:#ffa0a0">Erro: ${escapeHtml(err.message)}</span>`);
-        console.error(err);
+    function classificationReason(breed, del, milk, r, lot) {
+      if (lot === "Recém-Paridas") return `DEL ${formatNum(del)} ≤ ${formatNum(r.recemDEL)}`;
+      if (lot === "Secar") {
+        return breed === "Gir"
+          ? `Gir com leite ${formatNum(milk)} ≤ ${formatNum(r.secarGir)}`
+          : `Girolando com leite ${formatNum(milk)} ≤ ${formatNum(r.secarGiro)}`;
       }
+      if (lot === "Extra Gir") return `Gir com leite ${formatNum(milk)} > ${formatNum(r.extraGir)}`;
+      if (lot === "Extra Girolando") return `Girolando com leite ${formatNum(milk)} > ${formatNum(r.extraGiro)}`;
+      if (lot === "Lote 1 Gir") return `Gir entre secagem e extra`;
+      if (lot === "Lote 1 Girolando") return `Girolando entre secagem e extra`;
+      return "";
+    }
+
+    function formatNum(v) {
+      const n = Number(v);
+      return Number.isFinite(n)
+        ? n.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 1 })
+        : String(v);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function csvEscape(v) {
+      const s = String(v ?? "");
+      if (/[;"\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+      return s;
     }
 
     function getExtension(name) {
@@ -543,6 +722,120 @@
       return p.length > 1 ? p.pop() : "";
     }
 
+    function makeKey(row) {
+      const animal = String(row.animal || "").replace(/\D+/g, "");
+      if (animal) return "A:" + animal;
+
+      const nome = normalizeText(row.nome || "").replace(/[^A-Z0-9]/g, "");
+      return "N:" + nome;
+    }
+
+    function classifyDataset(data) {
+      const r = rules();
+      return data.map(d => {
+        const breed = detectBreed(d.raca);
+        const lot = classify(breed, d.del, d.milk, r);
+        const reason = classificationReason(breed, d.del, d.milk, r, lot);
+        return { ...d, breed, lot, reason };
+      });
+    }
+
+    function setupDropzone(dropId, inputId, handler) {
+      const drop = $(dropId);
+      const input = $(inputId);
+
+      ["dragover", "dragenter"].forEach((ev) => {
+        drop.addEventListener(ev, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          drop.classList.add("hl");
+        });
+      });
+
+      ["dragleave", "dragend", "drop"].forEach((ev) => {
+        drop.addEventListener(ev, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          drop.classList.remove("hl");
+        });
+      });
+
+      drop.addEventListener("drop", (e) => {
+        const files = e.dataTransfer.files;
+        if (files && files.length) handler(files[0]);
+      });
+
+      input.addEventListener("change", (e) => {
+        if (e.target.files && e.target.files.length) handler(e.target.files[0]);
+      });
+    }
+
+    setupDropzone("dropMain", "fileMain", file => handleUpload(file, "main"));
+    setupDropzone("dropCompare", "fileCompare", file => handleUpload(file, "compare"));
+
+    async function handleUpload(file, mode) {
+      const statusId = mode === "main" ? "statusMain" : "statusCompare";
+      const noteId = mode === "main" ? "noteMain" : "noteCompare";
+
+      hideNote(noteId);
+      setStatus(statusId, `Lendo <b>${escapeHtml(file.name)}</b>...`);
+
+      try {
+        const parsed = await parseAnyFile(file, msg => setStatus(statusId, msg), noteId);
+        const classified = classifyDataset(parsed.rows);
+
+        if (mode === "main") {
+          FILE_MAIN_NAME = file.name;
+          DATA_MAIN = classified;
+          renderMain();
+        } else {
+          FILE_COMPARE_NAME = file.name;
+          DATA_COMPARE = classified;
+        }
+
+        setStatus(statusId, `✅ <b>${classified.length}</b> registros lidos de <b>${escapeHtml(file.name)}</b> ${parsed.via ? `(${parsed.via})` : ""}.`);
+
+        updateComparison();
+      } catch (err) {
+        if (mode === "main") {
+          DATA_MAIN = [];
+          $("dashboard").classList.add("hidden");
+        } else {
+          DATA_COMPARE = [];
+          $("compareSummaryWrap").classList.add("hidden");
+        }
+
+        setStatus(statusId, `<span style="color:#ffa0a0">Erro: ${escapeHtml(err.message)}</span>`);
+        console.error(err);
+      }
+    }
+
+    async function parseAnyFile(file, onStatus, noteId) {
+      const ext = getExtension(file.name);
+
+      if (ext === "csv") {
+        const aoa = parseCSV(await file.text());
+        const rows = parseRows(aoa);
+        if (!rows.length) throw new Error("Não encontrei colunas compatíveis no CSV.");
+        return { rows, via: "CSV" };
+      }
+
+      if (ext === "xls" || ext === "xlsx") {
+        const aoa = readExcel(await file.arrayBuffer());
+        const rows = parseRows(aoa);
+        if (!rows.length) throw new Error("Não encontrei colunas compatíveis na planilha.");
+        return { rows, via: "Excel" };
+      }
+
+      if (ext === "pdf") {
+        const buffer = await file.arrayBuffer();
+        return await parsePdfWithFallback(buffer, onStatus, noteId);
+      }
+
+      throw new Error("Formato não suportado.");
+    }
+
+    // CSV
     function parseCSV(text) {
       text = text.replace(/^\uFEFF/, "");
       const lines = text.split(/\r?\n/).filter(line => line.trim().length);
@@ -558,7 +851,7 @@
       let bestScore = -1;
 
       for (const d of candidates) {
-        const score = lines.slice(0, 5).reduce((sum, line) => {
+        const score = lines.slice(0, 6).reduce((sum, line) => {
           return sum + parseDelimitedLine(line, d).length;
         }, 0);
 
@@ -567,7 +860,6 @@
           bestScore = score;
         }
       }
-
       return best;
     }
 
@@ -599,10 +891,9 @@
       return out;
     }
 
+    // Excel
     function readExcel(buffer) {
-      if (!window.XLSX) {
-        throw new Error("Biblioteca de Excel não carregada.");
-      }
+      if (!window.XLSX) throw new Error("Biblioteca de Excel não carregada.");
 
       const workbook = XLSX.read(buffer, { type: "array" });
       const firstSheet = workbook.SheetNames[0];
@@ -615,10 +906,47 @@
       });
     }
 
-    async function readPdf(buffer) {
-      if (!window.pdfjsLib) {
-        throw new Error("Biblioteca de PDF não carregada.");
+    // PDF textual + OCR fallback
+    async function parsePdfWithFallback(buffer, onStatus, noteId) {
+      onStatus("Lendo PDF textual...");
+      const aoa = await readPdfTextual(buffer);
+      let rows = parseRows(aoa);
+
+      if (rows.length) {
+        showNote(noteId, "PDF textual identificado com sucesso.");
+        return { rows, via: "PDF textual" };
       }
+
+      onStatus("PDF sem texto utilizável. Iniciando OCR...");
+
+      showNote(
+        noteId,
+        "OCR ativado: o PDF parece escaneado/fotografado. A primeira execução pode demorar mais, pois o navegador carrega o motor de OCR."
+      );
+
+      const ocrText = await runPdfOCR(buffer, progressMsg => onStatus(progressMsg));
+
+      rows = parseOcrTextToRows(ocrText);
+
+      if (!rows.length) {
+        const ocrAoa = ocrTextToAoa(ocrText);
+        rows = parseRows(ocrAoa);
+      }
+
+      if (!rows.length) {
+        throw new Error("O OCR foi executado, mas não consegui reconhecer a tabela. Tente uma imagem/PDF mais nítido.");
+      }
+
+      showNote(
+        noteId,
+        "Leitura realizada via OCR. Revise os dados, pois arquivos fotografados podem gerar pequenas distorções em nomes e números."
+      );
+
+      return { rows, via: "OCR em PDF escaneado" };
+    }
+
+    async function readPdfTextual(buffer) {
+      if (!window.pdfjsLib) throw new Error("Biblioteca de PDF não carregada.");
 
       const task = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
       const pdf = await task.promise;
@@ -704,25 +1032,150 @@
       }).filter(r => r.some(c => String(c).trim()));
     }
 
+    async function runPdfOCR(buffer, onProgress) {
+      const task = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
+      const pdf = await task.promise;
+      let fullText = "";
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        onProgress(`OCR: preparando página ${pageNum}/${pdf.numPages}...`);
+
+        const page = await pdf.getPage(pageNum);
+        const viewport = page.getViewport({ scale: 2.2 });
+
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+
+        await page.render({ canvasContext: ctx, viewport }).promise;
+
+        const result = await Tesseract.recognize(canvas, OCR_LANGUAGE, {
+          logger: msg => {
+            if (msg.status === "recognizing text") {
+              onProgress(`OCR página ${pageNum}/${pdf.numPages}: ${Math.round((msg.progress || 0) * 100)}%`);
+            }
+          }
+        });
+
+        fullText += "\n" + (result.data.text || "");
+      }
+
+      return fullText;
+    }
+
+    function ocrTextToAoa(text) {
+      return String(text || "")
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(Boolean)
+        .map(line => line.split(/\s{2,}|\t+/).map(v => v.trim()).filter(Boolean));
+    }
+
+    function fixOcrArtifacts(line) {
+      return String(line || "")
+        .replace(/\bGlR\b/gi, "GIR")
+        .replace(/\bG1R\b/gi, "GIR")
+        .replace(/GIROLAND0/gi, "GIROLANDO")
+        .replace(/\bH0\b/gi, "HO")
+        .replace(/\bOEL\b/gi, "DEL")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function parseOcrTextToRows(text) {
+      const lines = String(text || "")
+        .split(/\r?\n/)
+        .map(fixOcrArtifacts)
+        .filter(Boolean);
+
+      const out = [];
+
+      for (const line of lines) {
+        const up = normalizeText(line);
+
+        if (
+          up.includes("RACA") ||
+          up.includes("LEITE") ||
+          up.includes("PRODUCAO") ||
+          up.includes("PESAGEM") ||
+          up.includes("ABCZ")
+        ) {
+          continue;
+        }
+
+        const breedMatch = line.match(/\bGIROLANDO\b|\bGIR\b|\bHOLANDES\b|\bHOL\b|\bHO\b|\b[1357]\/[248]\b|\bH\/G\b|\bG\/H\b/i);
+        if (!breedMatch) continue;
+
+        const numbers = [...line.matchAll(/\d+(?:[.,]\d+)?/g)].map(m => m[0]);
+        if (numbers.length < 2) continue;
+
+        const animalMatch = line.match(/^\s*(\d{2,})\b/);
+        const animal = animalMatch ? animalMatch[1] : "";
+
+        const milk = toNumber(numbers[numbers.length - 1]);
+        const del = toNumber(numbers[numbers.length - 2]);
+
+        if (Number.isNaN(milk)) continue;
+
+        let rest = line;
+        if (animal) {
+          rest = rest.replace(new RegExp("^\\s*" + animal + "\\s*"), "");
+        }
+
+        const breedText = breedMatch[0];
+        const breedPos = rest.toUpperCase().indexOf(breedText.toUpperCase());
+        const nome = breedPos > 0 ? rest.slice(0, breedPos).trim() : "";
+
+        out.push({
+          animal,
+          nome,
+          raca: breedText,
+          del: Number.isNaN(del) ? 9999 : del,
+          milk
+        });
+      }
+
+      return out;
+    }
+
+    // Mapeamento de colunas
     function buildHeaderMap(headers) {
       const map = {};
 
       headers.forEach((c, i) => {
-        if (map.animal == null && (c.includes("ANIMAL") || c.includes("NUM"))) map.animal = i;
-        if (map.nome == null && c.includes("NOME")) map.nome = i;
-        if (map.raca == null && c.includes("RACA")) map.raca = i;
-        if (map.del == null && c === "DEL") map.del = i;
+        const h = normalizeText(c);
 
-        if (
-          map.milk == null &&
-          (
-            c.includes("LEITE") ||
-            c.includes("PRODUCAO") ||
-            (c.includes("CL") && c.includes("KG"))
-          )
-        ) {
-          map.milk = i;
-        }
+        if (map.animal == null && (
+          h === "ANIMAL" ||
+          h.includes("N ANIMAL") ||
+          h.includes("NUM ANIMAL") ||
+          h.includes("Nº ANIMAL") ||
+          h.includes("NO ANIMAL")
+        )) map.animal = i;
+
+        if (map.nome == null && (
+          h === "NOME" ||
+          h.includes("NOME ANIMAL")
+        )) map.nome = i;
+
+        if (map.raca == null && (
+          h === "RACA" ||
+          h.includes("RACA")
+        )) map.raca = i;
+
+        if (map.del == null && (
+          h === "DEL" ||
+          h.includes("DEL ")
+        )) map.del = i;
+
+        if (map.milk == null && (
+          h.includes("LEITE") ||
+          h.includes("PRODUCAO") ||
+          h.includes("PRODUÇÃO") ||
+          h.includes("KG LEITE") ||
+          (h.includes("CL") && h.includes("KG"))
+        )) map.milk = i;
       });
 
       return map;
@@ -740,7 +1193,6 @@
         }
 
         if (!cells.some(Boolean)) continue;
-
         const up = cells.map(normalizeText);
 
         const looksLikeHeader =
@@ -749,6 +1201,7 @@
           up.some(c =>
             c.includes("LEITE") ||
             c.includes("PRODUCAO") ||
+            c.includes("PRODUÇÃO") ||
             (c.includes("CL") && c.includes("KG"))
           );
 
@@ -761,7 +1214,8 @@
           const raca = cells[map.raca] || "";
           const racaNorm = normalizeText(raca);
 
-          if (!raca || racaNorm.includes("TOTAL") || racaNorm.includes("REGISTRO")) continue;
+          if (!raca) continue;
+          if (racaNorm.includes("TOTAL") || racaNorm.includes("REGISTRO")) continue;
 
           const del = toNumber(cells[map.del]);
           const milk = toNumber(cells[map.milk]);
@@ -781,28 +1235,30 @@
       return out;
     }
 
+    // Recalcular ao editar regras
     [...document.querySelectorAll(".rules input")].forEach(input => {
       input.addEventListener("input", () => {
-        if (DATA.length) render();
+        if (DATA_MAIN.length) {
+          DATA_MAIN = classifyDataset(DATA_MAIN);
+          renderMain();
+        }
+        if (DATA_COMPARE.length) {
+          DATA_COMPARE = classifyDataset(DATA_COMPARE);
+        }
+        updateComparison();
       });
     });
 
-    function render() {
-      const r = rules();
-
-      const rows = DATA.map(d => {
-        const breed = detectBreed(d.raca);
-        return {
-          ...d,
-          breed,
-          lot: classify(breed, d.del, d.milk, r)
-        };
-      });
+    function renderMain() {
+      if (!DATA_MAIN.length) {
+        $("dashboard").classList.add("hidden");
+        return;
+      }
 
       const grouped = {};
       LOT_ORDER.forEach(l => grouped[l] = { n: 0, kg: 0, rows: [] });
 
-      rows.forEach(x => {
+      DATA_MAIN.forEach(x => {
         if (!grouped[x.lot]) grouped[x.lot] = { n: 0, kg: 0, rows: [] };
         grouped[x.lot].n++;
         grouped[x.lot].kg += x.milk;
@@ -837,10 +1293,12 @@
           <tr>
             <th>Nº Animal</th>
             <th>Nome</th>
-            <th>Raça</th>
+            <th>Raça original</th>
+            <th>Raça identificada</th>
             <th class="num">DEL</th>
             <th class="num">Leite (kg)</th>
             <th>Lote</th>
+            <th>Critério aplicado</th>
           </tr>
         </thead>
         <tbody>
@@ -851,7 +1309,7 @@
 
         html += `
           <tr class="lot-head">
-            <td colspan="6">${l} — ${grouped[l].n} vacas · ${grouped[l].kg.toFixed(1)} kg</td>
+            <td colspan="8">${l} — ${grouped[l].n} vacas · ${grouped[l].kg.toFixed(1)} kg</td>
           </tr>
         `;
 
@@ -862,21 +1320,163 @@
               <tr>
                 <td>${escapeHtml(x.animal)}</td>
                 <td>${escapeHtml(x.nome)}</td>
+                <td>${escapeHtml(x.raca)}</td>
                 <td>${escapeHtml(x.breed)}</td>
                 <td class="num">${x.del === 9999 ? "-" : escapeHtml(String(x.del))}</td>
                 <td class="num">${x.milk.toFixed(1)}</td>
                 <td><span class="tag" style="background:${LOT_COLORS[l]}">${l}</span></td>
+                <td>${escapeHtml(x.reason)}</td>
               </tr>
             `;
           });
       });
 
       $("tbl").innerHTML = html + "</tbody>";
-      window._rows = rows;
     }
 
-    function sortedRows() {
-      return (window._rows || []).slice().sort((a, b) => {
+    function updateComparison() {
+      if (!DATA_MAIN.length || !DATA_COMPARE.length) {
+        $("compareSummaryWrap").classList.add("hidden");
+        return;
+      }
+
+      const mapA = new Map(DATA_MAIN.map(r => [makeKey(r), r]));
+      const mapB = new Map(DATA_COMPARE.map(r => [makeKey(r), r]));
+      const keys = Array.from(new Set([...mapA.keys(), ...mapB.keys()])).sort();
+
+      const rows = [];
+      let sameLot = 0;
+      let diffLot = 0;
+      let onlyA = 0;
+      let onlyB = 0;
+
+      for (const key of keys) {
+        const a = mapA.get(key);
+        const b = mapB.get(key);
+
+        let status = "";
+        let detail = "";
+
+        if (a && b) {
+          const milkDiff = Math.abs((a.milk || 0) - (b.milk || 0));
+          const delDiff = (a.del || 9999) - (b.del || 9999);
+
+          if (a.lot === b.lot) {
+            status = "OK";
+            detail = `Lote igual`;
+            if (Math.abs(delDiff) > 0 || milkDiff > 0.2 || a.breed !== b.breed) {
+              detail += ` | conferir dados (${a.breed}/${b.breed}, DEL ${a.del}/${b.del}, leite ${a.milk.toFixed(1)}/${b.milk.toFixed(1)})`;
+            }
+            sameLot++;
+          } else {
+            status = "LOTE DIFERENTE";
+            detail = `${a.lot} ↔ ${b.lot}`;
+            diffLot++;
+          }
+        } else if (a && !b) {
+          status = "SÓ NO PRINCIPAL";
+          detail = "Registro não encontrado no arquivo de comparação";
+          onlyA++;
+        } else if (!a && b) {
+          status = "SÓ NA COMPARAÇÃO";
+          detail = "Registro não encontrado no arquivo principal";
+          onlyB++;
+        }
+
+        rows.push({
+          key,
+          status,
+          detail,
+          animal: (a?.animal || b?.animal || ""),
+          nome: (a?.nome || b?.nome || ""),
+          lotA: a?.lot || "",
+          lotB: b?.lot || "",
+          milkA: a?.milk,
+          milkB: b?.milk,
+          breedA: a?.breed || "",
+          breedB: b?.breed || "",
+          delA: a?.del,
+          delB: b?.del
+        });
+      }
+
+      COMPARE_ROWS = rows;
+      $("compareSummaryWrap").classList.remove("hidden");
+
+      const total = rows.length;
+
+      $("compareKpis").innerHTML = `
+        <div class="kpi" style="background:#2e7d32">
+          <div class="n">${sameLot}</div>
+          <div class="l">Lotes iguais</div>
+          <div class="kg">${total} registros comparados</div>
+        </div>
+        <div class="kpi" style="background:#d2691e">
+          <div class="n">${diffLot}</div>
+          <div class="l">Lotes diferentes</div>
+          <div class="kg">revisar divergências</div>
+        </div>
+        <div class="kpi" style="background:#8e44ad">
+          <div class="n">${onlyA}</div>
+          <div class="l">Só no principal</div>
+          <div class="kg">${escapeHtml(FILE_MAIN_NAME || "-")}</div>
+        </div>
+        <div class="kpi" style="background:#c0392b">
+          <div class="n">${onlyB}</div>
+          <div class="l">Só na comparação</div>
+          <div class="kg">${escapeHtml(FILE_COMPARE_NAME || "-")}</div>
+        </div>
+      `;
+
+      let html = `
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Nº Animal</th>
+            <th>Nome</th>
+            <th>Lote principal</th>
+            <th>Lote comparação</th>
+            <th>Raça principal</th>
+            <th>Raça comparação</th>
+            <th>DEL principal</th>
+            <th>DEL comparação</th>
+            <th>Leite principal</th>
+            <th>Leite comparação</th>
+            <th>Observação</th>
+          </tr>
+        </thead>
+        <tbody>
+      `;
+
+      rows.forEach(r => {
+        const cls =
+          r.status === "OK" ? "cmp-ok" :
+          r.status === "LOTE DIFERENTE" ? "cmp-diff" :
+          "cmp-miss";
+
+        html += `
+          <tr>
+            <td class="${cls}">${escapeHtml(r.status)}</td>
+            <td>${escapeHtml(r.animal)}</td>
+            <td>${escapeHtml(r.nome)}</td>
+            <td>${escapeHtml(r.lotA)}</td>
+            <td>${escapeHtml(r.lotB)}</td>
+            <td>${escapeHtml(r.breedA)}</td>
+            <td>${escapeHtml(r.breedB)}</td>
+            <td class="num">${r.delA == null || r.delA === 9999 ? "-" : escapeHtml(String(r.delA))}</td>
+            <td class="num">${r.delB == null || r.delB === 9999 ? "-" : escapeHtml(String(r.delB))}</td>
+            <td class="num">${typeof r.milkA === "number" ? r.milkA.toFixed(1) : "-"}</td>
+            <td class="num">${typeof r.milkB === "number" ? r.milkB.toFixed(1) : "-"}</td>
+            <td>${escapeHtml(r.detail)}</td>
+          </tr>
+        `;
+      });
+
+      $("compareTbl").innerHTML = html + "</tbody>";
+    }
+
+    function sortedMainRows() {
+      return (DATA_MAIN || []).slice().sort((a, b) => {
         const oa = LOT_ORDER.indexOf(a.lot);
         const ob = LOT_ORDER.indexOf(b.lot);
         return oa !== ob ? oa - ob : b.milk - a.milk;
@@ -894,15 +1494,18 @@
     }
 
     function exportCSV() {
-      let csv = "Nº Animal;Nome;Raça;DEL;Leite (kg);Lote\n";
-      sortedRows().forEach(x => {
+      let csv = "Nº Animal;Nome;Raça original;Raça identificada;DEL;Leite (kg);Lote;Critério aplicado\n";
+
+      sortedMainRows().forEach(x => {
         csv += [
           x.animal,
           x.nome,
+          x.raca,
           x.breed,
           x.del === 9999 ? "" : x.del,
           x.milk.toFixed(1).replace(".", ","),
-          x.lot
+          x.lot,
+          x.reason
         ].map(csvEscape).join(";") + "\n";
       });
 
@@ -918,16 +1521,27 @@
         return;
       }
 
-      const aoa = [["Nº Animal","Nome","Raça","DEL","Leite (kg)","Lote"]];
+      const aoa = [[
+        "Nº Animal",
+        "Nome",
+        "Raça original",
+        "Raça identificada",
+        "DEL",
+        "Leite (kg)",
+        "Lote",
+        "Critério aplicado"
+      ]];
 
-      sortedRows().forEach(x => {
+      sortedMainRows().forEach(x => {
         aoa.push([
           x.animal,
           x.nome,
+          x.raca,
           x.breed,
           x.del === 9999 ? "" : x.del,
           +x.milk.toFixed(1),
-          x.lot
+          x.lot,
+          x.reason
         ]);
       });
 
@@ -940,7 +1554,7 @@
     function exportPDF() {
       const grouped = {};
       LOT_ORDER.forEach(l => grouped[l] = []);
-      sortedRows().forEach(x => grouped[x.lot].push(x));
+      sortedMainRows().forEach(x => grouped[x.lot].push(x));
 
       let html = `
         <html>
@@ -951,8 +1565,8 @@
             body{font-family:Arial,sans-serif;padding:20px}
             h1{font-size:18px;margin:0}
             p{color:#555;font-size:12px}
-            table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
-            th,td{border:1px solid #999;padding:4px 6px;text-align:left}
+            table{width:100%;border-collapse:collapse;font-size:11px;margin-top:10px}
+            th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top}
             th{background:#1f4e78;color:#fff}
             .lh{background:#dbe5f1;font-weight:bold}
             @media print {.noprint{display:none}}
@@ -962,72 +1576,19 @@
       `;
 
       html += `<h1>Distribuição de Lotes — Pesagem de Leite</h1>`;
-      html += `<p>Gerado em ${new Date().toLocaleDateString("pt-BR")}</p>`;
+      html += `<p>Arquivo: ${escapeHtml(FILE_MAIN_NAME || "-")} | Gerado em ${new Date().toLocaleDateString("pt-BR")}</p>`;
       html += `
         <table>
           <thead>
             <tr>
               <th>Nº Animal</th>
               <th>Nome</th>
-              <th>Raça</th>
+              <th>Raça original</th>
+              <th>Raça identificada</th>
               <th>DEL</th>
               <th>Leite (kg)</th>
               <th>Lote</th>
+              <th>Critério aplicado</th>
             </tr>
           </thead>
-          <tbody>
-      `;
-
-      LOT_ORDER.forEach(l => {
-        const arr = grouped[l] || [];
-        if (!arr.length) return;
-
-        html += `<tr class="lh"><td colspan="6">${l} — ${arr.length} vacas</td></tr>`;
-
-        arr.sort((a, b) => b.milk - a.milk).forEach(x => {
-          html += `
-            <tr>
-              <td>${escapeHtml(x.animal)}</td>
-              <td>${escapeHtml(x.nome)}</td>
-              <td>${escapeHtml(x.breed)}</td>
-              <td>${x.del === 9999 ? "-" : escapeHtml(String(x.del))}</td>
-              <td>${x.milk.toFixed(1)}</td>
-              <td>${escapeHtml(l)}</td>
-            </tr>
-          `;
-        });
-      });
-
-      html += `
-          </tbody>
-        </table>
-        <p class="noprint"><button onclick="window.print()">Imprimir / Salvar como PDF</button></p>
-        </body>
-        </html>
-      `;
-
-      const w = window.open("", "_blank");
-      w.document.write(html);
-      w.document.close();
-      setTimeout(() => {
-        try { w.print(); } catch(e) {}
-      }, 400);
-    }
-
-    function csvEscape(v) {
-      const s = String(v ?? "");
-      if (/[;"\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-      return s;
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-    }
-  </script>
-</body>
-</html>
+          <

@@ -13,7 +13,7 @@
   .wrap{max-width:1180px;margin:0 auto;padding:22px}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:20px}
   .card h2{margin:0 0 14px;font-size:15px;letter-spacing:.5px;text-transform:uppercase;color:#bcd2ea}
-  .drop{border:2px dashed #3a5877;border-radius:12px;padding:30px;text-align:center;transition:.2s;background:#132437}
+  .drop{border:2px dashed #3a5877;border-radius:12px;padding:30px;text-align:center;transition:.2s;background:#132437;cursor:pointer}
   .drop.hl{background:#17304a;border-color:#5b86b5}
   .rules{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
   .rules label{display:block;font-size:12px;color:var(--mut);margin-bottom:5px}
@@ -96,12 +96,12 @@ function classify(b,del,milk,r){
 
 // ===== UPLOAD (drag + browse) =====
 const drop=$('drop'), fileInput=$('file');
-$('browseBtn').addEventListener('click',()=>fileInput.click());
-drop.addEventListener('click',e=>{ if(e.target===drop) fileInput.click(); });
-['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('hl');}));
-['dragleave','dragend'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('hl');}));
-drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('hl'); if(e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);});
-fileInput.addEventListener('change',e=>{ if(e.target.files.length) handleFile(e.target.files[0]); });
+$('browseBtn').addEventListener('click',e=>{e.stopPropagation();fileInput.click();});
+drop.addEventListener('click',e=>{fileInput.click();});
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();drop.classList.add('hl');}));
+['dragleave','dragend'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();drop.classList.remove('hl');}));
+drop.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();drop.classList.remove('hl'); if(e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);});
+fileInput.addEventListener('change',e=>{ if(e.target.files.length) handleFile(e.target.files[0]); e.target.value=''; });
 
 async function handleFile(f){
   $('pdfnote').classList.add('hidden');
@@ -115,37 +115,38 @@ async function handleFile(f){
     if(!DATA.length){ $('status').innerHTML='<span style=""color:#ffa0a0"">Não encontrei colunas de Raça / DEL / Leite. Confira o arquivo.</span>'; return; }
     $('status').innerHTML='✅ <b>'+DATA.length+'</b> vacas lidas de <b>'+f.name+'</b>';
     render();
-  }catch(err){ $('status').innerHTML='<span style=""color:#ffa0a0"">Erro: '+err.message+'</span>'; }
+  }catch(err){ $('status').innerHTML='<span style=""color:#ffa0a0"">Erro: '+err.message+'</span>'; console.error(err); }
 }
 function parseCSV(text){
   const lines=text.split(/\r?\n/).filter(l=>l.length);
   if(!lines.length) return [];
   const d=(lines[0].split(';').length>lines[0].split(',').length)?';':',';
-  return lines.map(l=>l.split(d).map(c=>c.trim().replace(/^""|""$/g,'')));
+  return lines.map(line=>{const cells=[];let cur='',inQ=false;for(let i=0;i<line.length;i++){const ch=line[i];if(inQ){if(ch==='""'&&line[i+1]==='""'){cur+='""';i++;}else if(ch==='""'){inQ=false;}else{cur+=ch;}}else{if(ch==='""'){inQ=true;}else if(ch===d){cells.push(cur.trim());cur='';}else{cur+=ch;}}}cells.push(cur.trim());return cells;});
 }
 function colIdx(ref){const m=(ref||'').match(/^[A-Z]+/);if(!m)return 0;let s=m[0],n=0;for(let i=0;i<s.length;i++)n=n*26+(s.charCodeAt(i)-64);return n-1;}
 async function inflateRaw(bytes){
   if(typeof DecompressionStream==='undefined') throw new Error('Navegador antigo sem suporte a leitura de Excel. Use Chrome/Edge atualizado, ou envie o arquivo em CSV.');
-  const s=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const isolated=bytes.slice();const s=new Blob([isolated]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
 async function readZip(buf){
   const dv=new DataView(buf), bytes=new Uint8Array(buf);
   let eocd=-1;
-  for(let i=bytes.length-22;i>=0;i--){ if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;} }
+  const scanFrom=Math.max(0,bytes.length-65557);for(let i=bytes.length-22;i>=scanFrom;i--){ if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;} }
   if(eocd<0) throw new Error('Arquivo Excel inválido.');
   const count=dv.getUint16(eocd+10,true); let p=dv.getUint32(eocd+16,true); const ent={};
   for(let n=0;n<count;n++){
-    if(dv.getUint32(p,true)!==0x02014b50) break;
-    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true);
+    if(p+46>bytes.length||dv.getUint32(p,true)!==0x02014b50) break;
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), usize=dv.getUint32(p+24,true);
     const nl=dv.getUint16(p+28,true), el=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), lo=dv.getUint32(p+42,true);
-    ent[new TextDecoder().decode(bytes.subarray(p+46,p+46+nl))]={method,csize,lo};
+    ent[new TextDecoder().decode(bytes.subarray(p+46,p+46+nl))]={method,csize,usize,lo};
     p+=46+nl+el+cl;
   }
   return { async get(name){
     const e=ent[name]; if(!e) return null;
+    if(e.lo+30>bytes.length) return null;
     const lnl=dv.getUint16(e.lo+26,true), lel=dv.getUint16(e.lo+28,true), ds=e.lo+30+lnl+lel;
-    const comp=bytes.subarray(ds,ds+e.csize);
+    if(ds+e.csize>bytes.length) return null;const comp=bytes.subarray(ds,ds+e.csize);
     const raw = e.method===0 ? comp : await inflateRaw(comp);
     return new TextDecoder('utf-8').decode(raw);
   }};
@@ -223,7 +224,7 @@ function render(){
 
 // ===== EXPORTS (offline) =====
 function sortedRows(){ return (window._rows||[]).slice().sort((a,b)=>{const oa=LOT_ORDER.indexOf(a.lot),ob=LOT_ORDER.indexOf(b.lot);return oa!==ob?oa-ob:b.milk-a.milk;}); }
-function dl(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); }
+function dl(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); URL.revokeObjectURL(a.href); }
 function exportCSV(){
   let csv='Nº Animal;Nome;Raça;DEL;Leite (kg);Lote\n';
   sortedRows().forEach(x=>csv+=`${x.animal};${x.nome};${x.breed};${x.del===9999?'':x.del};${x.milk.toFixed(1).replace('.',',')};${x.lot}\n`);
